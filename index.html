@@ -404,17 +404,112 @@
           ${QUESTIONS.map((q, qi) => {
             const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
             const cls = qi === 9 ? 'qa intim' : 'qa';
+<script>
+  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
+  
+  const QUESTIONS = [
+    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
+    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
+    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
+    "10. 🔞 Неловкий момент"
+  ];
+
+  // Загрузка ответов (с паролем)
+  async function loadAnswers(password) {
+    const r = await fetch(WORKER_URL, {
+      headers: { "Authorization": password }
+    });
+    if (r.status === 401) throw new Error("Неверный пароль");
+    if (!r.ok) throw new Error("Ошибка сервера");
+    return await r.json();
+  }
+
+  // Сохранение ответа (доступно всем)
+  async function saveAnswer(ans) {
+    const r = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ans)
+    });
+    if (!r.ok) throw new Error("Ошибка отправки");
+  }
+
+  let savedPass = "";
+
+  function openLogin() {
+    document.getElementById('loginModal').classList.add('active');
+    document.getElementById('loginInput').value = ""; // Очищаем логин
+    document.getElementById('passwordInput').value = "";
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('passwordInput').focus();
+  }
+  
+  function closeLogin() {
+    document.getElementById('loginModal').classList.remove('active');
+  }
+
+  async function tryLogin() {
+    const pass = document.getElementById('passwordInput').value;
+    const btn = document.querySelector('#loginModal .btn');
+    const err = document.getElementById('loginError');
+    
+    btn.disabled = true;
+    btn.textContent = "Проверка...";
+    err.style.display = 'none';
+
+    try {
+      await loadAnswers(pass); // Пробуем загрузить ответы этим паролем
+      savedPass = pass;        // Если сервер пустил — сохраняем пароль
+      closeLogin();            // Закрываем модалку
+      showAdmin();             // Показываем админку
+    } catch (e) {
+      err.style.display = 'block'; // Показываем ошибку, если пароль неверный
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Войти";
+    }
+  }
+
+  // Слушатели событий для модалки
+  document.getElementById('loginModal').addEventListener('click', e => {
+    if (e.target.id === 'loginModal') closeLogin();
+  });
+  document.getElementById('passwordInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') tryLogin();
+  });
+
+  async function showAdmin() {
+    document.getElementById('surveyView').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    const list = document.getElementById('answersList');
+    list.innerHTML = 'Загрузка...';
+    
+    try {
+      const answers = await loadAnswers(savedPass);
+      if (answers.length === 0) {
+        list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
+        return;
+      }
+      list.innerHTML = answers.map((a, i) => `
+        <div class="entry">
+          <div class="head">
+            <span>Участник #${i + 1}</span>
+            <span>${a.date || ''}</span>
+          </div>
+          ${QUESTIONS.map((q, qi) => {
+            const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
+            const cls = qi === 9 ? 'qa intim' : 'qa';
             return `<div class="${cls}"><b>${q}:</b> ${escapeHtml(val)}</div>`;
           }).join('')}
         </div>
       `).join('');
     } catch (err) {
-      list.innerHTML = '<div class="entry" style="color:#ff8080">Сессия истекла. Выйдите и зайдите снова.</div>';
+      list.innerHTML = '<div class="entry" style="color:#ff8080">Ошибка загрузки. Выйдите и зайдите снова.</div>';
     }
   }
 
   function logout() {
-    savedPassword = "";
+    savedPass = "";
     document.getElementById('adminPanel').style.display = 'none';
     document.getElementById('surveyView').style.display = 'block';
   }
@@ -441,7 +536,7 @@
       status.textContent = '✅ Спасибо! Ответ отправлен';
     } catch (err) {
       status.style.color = '#ff8080';
-      status.textContent = '❌ Ошибка: ' + err.message;
+      status.textContent = '❌ ' + err.message;
     } finally {
       btn.disabled = false;
     }

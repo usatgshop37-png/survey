@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Секретный опрос</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1e1e2f, #2d2d44);
+    min-height: 100vh; color: #eee;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #secretIcon {
+    position: fixed; top: 12px; right: 12px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0.35; transition: all 0.3s;
+    font-size: 18px; user-select: none; z-index: 999;
+  }
+  #secretIcon:hover { opacity: 1; transform: scale(1.1) rotate(15deg); }
+  .survey-card, #adminPanel {
+    background: rgba(255,255,255,0.05);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 18px; padding: 28px;
+    width: 100%; max-width: 520px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    max-height: 92vh; overflow-y: auto;
+  }
+  #adminPanel { display: none; max-width: 720px; }
+  .survey-card h1, #adminPanel h1 { font-size: 22px; margin-bottom: 6px; }
+  .sub { color: #aaa; font-size: 13px; margin-bottom: 20px; }
+  .question { margin-bottom: 18px; }
+  .question label.q { display: block; font-size: 14px; margin-bottom: 8px; color: #ddd; }
+  .question input[type=text], .question textarea {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.07); color: #fff;
+    font-size: 14px; outline: none; margin-top: 6px;
+  }
+  .question input:focus, .question textarea:focus { border-color: #7c5cff; }
+  .question textarea { resize: vertical; min-height: 55px; }
+  .options label {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 8px;
+    cursor: pointer; font-size: 14px;
+  }
+  .options label:hover { background: rgba(255,255,255,0.06); }
+  .options input[type=radio] { accent-color: #7c5cff; }
+  .btn {
+    width: 100%; padding: 12px; border: none; border-radius: 10px;
+    background: linear-gradient(90deg, #7c5cff, #b06cff);
+    color: #fff; font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 8px;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn:disabled { opacity: 0.5; cursor: wait; }
+  .intimate {
+    border: 1px dashed #ff5c8a;
+    background: rgba(255,92,138,0.08);
+    border-radius: 12px; padding: 14px;
+  }
+  .intimate label.q { color: #ff9ab5; }
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center;
+    z-index: 1000; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: #23233a; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px; padding: 28px; width: 100%; max-width: 340px;
+  }
+  .modal h2 { font-size: 18px; margin-bottom: 18px; text-align: center; }
+  .modal input {
+    width: 100%; padding: 10px 12px; margin-bottom: 12px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.07); color: #fff;
+    font-size: 14px; outline: none;
+  }
+  .modal input:focus { border-color: #7c5cff; }
+  .err { color: #ff6b6b; font-size: 12px; margin-bottom: 10px; display: none; }
+  #adminPanel .entry {
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 14px; font-size: 13px; line-height: 1.7;
+  }
+  #adminPanel .entry .head {
+    font-size: 14px; font-weight: 600; color: #b06cff;
+    margin-bottom: 8px; display: flex; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  #adminPanel .entry .head span:last-child { color: #777; font-weight: 400; font-size: 11px; }
+  #adminPanel .qa b { color: #ccc; font-weight: 500; }
+  #adminPanel .intim b { color: #ff9ab5; }
+  .logout {
+    background: rgba(255,80,80,0.15); color: #ff8080;
+    border: 1px solid rgba(255,80,80,0.3);
+    padding: 8px 16px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; margin-bottom: 16px;
+  }
+  .refresh {
+    background: rgba(120,180,255,0.15); color: #8cb8ff;
+    border: 1px solid rgba(120,180,255,0.3);
+    padding: 8px 16px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; margin: 0 0 16px 8px;
+  }
+  .status { text-align: center; font-size: 13px; color: #9a9; margin-top: 10px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<div id="secretIcon" title="?" onclick="openLogin()">🔒</div>
+
+<div class="survey-card" id="surveyView">
+  <h1>Секретный опрос 🤫</h1>
+  <p class="sub">Анонимно. Только для своих.</p>
+  <form id="surveyForm">
+    <div class="question">
+      <label class="q">1. Как тебя зовут (или ник)?</label>
+      <input type="text" id="q1" placeholder="Имя / никнейм" required>
+    </div>
+    <div class="question">
+      <label class="q">2. Сколько тебе лет?</label>
+      <div class="options">
+        <label><input type="radio" name="q2" value="до 18" required> до 18</label>
+        <label><input type="radio" name="q2" value="18–25"> 18–25</label>
+        <label><input type="radio" name="q2" value="26–35"> 26–35</label>
+        <label><input type="radio" name="q2" value="36+"> 36+</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">3. Твой статус отношений?</label>
+      <div class="options">
+        <label><input type="radio" name="q3" value="Свободен(на)" required> Свободен(на)</label>
+        <label><input type="radio" name="q3" value="В отношениях"> В отношениях</label>
+        <label><input type="radio" name="q3" value="Женат/Замужем"> Женат / Замужем</label>
+        <label><input type="radio" name="q3" value="Сложно сказать"> Сложно сказать</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">4. Сколько времени в телефоне в день?</label>
+      <div class="options">
+        <label><input type="radio" name="q4" value="меньше часа" required> меньше часа</label>
+        <label><input type="radio" name="q4" value="1–3 часа"> 1–3 часа</label>
+        <label><input type="radio" name="q4" value="3–6 часов"> 3–6 часов</label>
+        <label><input type="radio" name="q4" value="больше 6 часов"> больше 6 часов</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">5. Любимый способ отдыха?</label>
+      <div class="options">
+        <label><input type="radio" name="q5" value="Дома с сериалом" required> Дома с сериалом</label>
+        <label><input type="radio" name="q5" value="Прогулка/спорт"> Прогулка / спорт</label>
+        <label><input type="radio" name="q5" value="Тусовка с друзьями"> Тусовка с друзьями</label>
+        <label><input type="radio" name="q5" value="Сон"> Сон 😴</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">6. Ты жаворонок или сова?</label>
+      <div class="options">
+        <label><input type="radio" name="q6" value="Жаворонок" required> Жаворонок 🌅</label>
+        <label><input type="radio" name="q6" value="Сова"> Сова 🌙</label>
+        <label><input type="radio" name="q6" value="Ни то ни другое"> Ни то ни другое</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">7. Что важнее в людях?</label>
+      <div class="options">
+        <label><input type="radio" name="q7" value="Честность" required> Честность</label>
+        <label><input type="radio" name="q7" value="Чувство юмора"> Чувство юмора</label>
+        <label><input type="radio" name="q7" value="Доброта"> Доброта</label>
+        <label><input type="radio" name="q7" value="Внешность"> Внешность</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q">8. Опиши идеальный вечер</label>
+      <textarea id="q8" placeholder="Например: ужин, фильм, разговоры до утра..."></textarea>
+    </div>
+    <div class="question">
+      <label class="q">9. Самый безумный поступок в жизни?</label>
+      <input type="text" id="q9" placeholder="Расскажи коротко...">
+    </div>
+    <div class="question intimate">
+      <label class="q">🔞 10. Интимный вопрос: самый неловкий момент в отношениях?</label>
+      <div class="options">
+        <label><input type="radio" name="q10" value="Случайно отправил(а) не то сообщение" required> Случайно отправил(а) не то сообщение</label>
+        <label><input type="radio" name="q10" value="Позвонил(а) родителям вместо партнёра"> Позвонил(а) родителям вместо партнёра</label>
+        <label><input type="radio" name="q10" value="Назвал(а) не тем именем"> Назвал(а) не тем именем 😳</label>
+        <label><input type="radio" name="q10" value="Свой вариант"> Свой вариант (впиши ниже)</label>
+      </div>
+      <input type="text" id="q10custom" placeholder="Если свой вариант — напиши тут...">
+    </div>
+    <button type="submit" class="btn" id="submitBtn">Отправить анонимно</button>
+    <div class="status" id="statusMsg"></div>
+  </form>
+</div>
+
+<div id="adminPanel">
+  <button class="logout" onclick="logout()">← Выйти</button>
+  <button class="refresh" onclick="showAdmin()">↻ Обновить</button>
+  <h1>📊 Ответы участников</h1>
+  <div id="answersList">Загрузка...</div>
+</div>
+
+<div class="modal-overlay" id="loginModal">
+  <div class="modal">
+    <h2>🔐 Вход админа</h2>
+    <input type="text" id="loginInput" placeholder="Логин" autocomplete="off">
+    <input type="password" id="passwordInput" placeholder="Пароль" autocomplete="off">
+    <div class="err" id="loginError">Неверный логин или пароль</div>
+    <button class="btn" onclick="tryLogin()">Войти</button>
+  </div>
+</div>
+
+<script>
+  // ========== НАСТРОЙКИ ==========
+  const ADMIN_LOGIN = "Админ123";
+  const ADMIN_PASSWORD = "Adminpro321";
+
+  // Твоя ссылка на воркер:
+  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
+  // ===============================
+
+  const QUESTIONS = [
+    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
+    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
+    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
+    "10. 🔞 Неловкий момент"
+  ];
+
+  async function loadAnswers() {
+    const r = await fetch(WORKER_URL);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  }
+  async function saveAnswer(ans) {
+    const r = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ans)
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+  }
+
+  function openLogin() {
+    document.getElementById('loginModal').classList.add('active');
+    document.getElementById('loginInput').focus();
+  }
+  function closeLogin() {
+    document.getElementById('loginModal').classList.remove('active');
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('loginInput').value = '';
+    document.getElementById('passwordInput').value = '';
+  }
+  function tryLogin() {
+    const login = document.getElementById('loginInput').value.trim();
+    const pass = document.getElementById('passwordInput').value;
+    if (login === ADMIN_LOGIN && pass === ADMIN_PASSWORD) {
+      closeLogin(); showAdmin();
+    } else {
+      document.getElementById('loginError').style.display = 'block';
+    }
+  }
+  document.getElementById('loginModal').addEventListener('click', e => {
+    if (e.target.id === 'loginModal') closeLogin();
+  });
+  ['loginInput','passwordInput'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') tryLogin();
+    });
+  });
+
+  async function showAdmin() {
+    document.getElementById('surveyView').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    const list = document.getElementById('answersList');
+    list.innerHTML = 'Загрузка...';
+    try {
+      const answers = await loadAnswers();
+      if (answers.length === 0) {
+        list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
+        return;
+      }
+      list.innerHTML = answers.map((a, i) => `
+        <div class="entry">
+          <div class="head">
+            <span>Участник #${i + 1}</span>
+            <span>${a.date || ''}</span>
+          </div>
+          ${QUESTIONS.map((q, qi) => {
+            const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
+            const cls = qi === 9 ? 'qa intim' : 'qa';
+            return `<div class="${cls}"><b>${q}:</b> ${escapeHtml(val)}</div>`;
+          }).join('')}
+        </div>
+      `).join('');
+    } catch (err) {
+      list.innerHTML = '<div class="entry" style="color:#ff8080">Ошибка загрузки: ' + escapeHtml(err.message) + '</div>';
+    }
+  }
+
+  function logout() {
+    document.getElementById('adminPanel').style.display = 'none';
+    document.getElementById('surveyView').style.display = 'block';
+  }
+
+  document.getElementById('surveyForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const status = document.getElementById('statusMsg');
+    btn.disabled = true;
+    status.style.color = '#9a9';
+    status.textContent = 'Отправка...';
+    try {
+      const fd = new FormData(e.target);
+      const answers = [
+        document.getElementById('q1').value.trim(),
+        fd.get('q2') || '', fd.get('q3') || '', fd.get('q4') || '',
+        fd.get('q5') || '', fd.get('q6') || '', fd.get('q7') || '',
+        document.getElementById('q8').value.trim(),
+        document.getElementById('q9').value.trim(),
+        document.getElementById('q10custom').value.trim() || fd.get('q10') || ''
+      ];
+      await saveAnswer({ answers, date: new Date().toLocaleString('ru-RU') });
+      e.target.reset();
+      status.textContent = '✅ Спасибо! Ответ отправлен';
+    } catch (err) {
+      status.style.color = '#ff8080';
+      status.textContent = '❌ Ошибка: ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+</script>
+</body>
+  </html>

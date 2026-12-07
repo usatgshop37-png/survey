@@ -219,8 +219,8 @@
 
 <script>
   // ========== НАСТРОЙКИ ==========
-  const ADMIN_LOGIN = "Админ123";
-  const ADMIN_PASSWORD = "Adminpro321";
+  const ADMIN_LOGIN = "";
+  const ADMIN_PASSWORD = "";
 
   // Твоя ссылка на воркер:
   const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
@@ -404,6 +404,22 @@
           ${QUESTIONS.map((q, qi) => {
             const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
             const cls = qi === 9 ? 'qa intim' : 'qa';
+<script>
+  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
+  
+  const QUESTIONS = [
+    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
+    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
+    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
+    "10. 🔞 Неловкий момент"
+  ];
+
+  // Загрузка ответов (с паролем)
+        document.getElementById('q10custom').value.trim() || fd.get('q10') || ''
+      ];
+      await saveAnswer({ answers, date: new Date().toLocaleString('ru-RU') });
+      e.target.reset();
+      status.textContent = '✅ Спасибо! Ответ отправлен';
 <script>
   const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
   

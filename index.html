@@ -307,6 +307,116 @@
   function logout() {
     document.getElementById('adminPanel').style.display = 'none';
     document.getElementById('surveyView').style.display = 'block';
+<script>
+  // ========== НАСТРОЙКИ ==========
+  // Логин и пароль теперь хранятся ТОЛЬКО на сервере (в воркере).
+  // Сайт просто отправляет введённый пароль на проверку.
+
+  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
+  // ===============================
+
+  const QUESTIONS = [
+    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
+    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
+    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
+    "10. 🔞 Неловкий момент"
+  ];
+
+  // Загрузка ответов (теперь требует пароль)
+  async function loadAnswers(password) {
+    const r = await fetch(WORKER_URL, {
+      headers: { "Authorization": password } // Передаём пароль на сервер
+    });
+    if (!r.ok) throw new Error("Неверный пароль");
+    return await r.json();
+  }
+
+  // Сохранение ответа (доступно всем)
+  async function saveAnswer(ans) {
+    const r = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(ans)
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+  }
+
+  let savedPassword = ""; // Запоминаем пароль, чтобы не вводить каждый раз
+
+  function openLogin() {
+    document.getElementById('loginModal').classList.add('active');
+    document.getElementById('loginInput').focus();
+  }
+  function closeLogin() {
+    document.getElementById('loginModal').classList.remove('active');
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('loginInput').value = '';
+    document.getElementById('passwordInput').value = '';
+  }
+
+  async function tryLogin() {
+    const pass = document.getElementById('passwordInput').value;
+    const btn = document.querySelector('#loginModal .btn');
+    btn.disabled = true;
+    btn.textContent = "Проверка...";
+    
+    try {
+      // Пробуем загрузить ответы с этим паролем. Если сервер пустит — значит пароль верный.
+      await loadAnswers(pass); 
+      savedPassword = pass; // Запоминаем верный пароль
+      closeLogin(); 
+      showAdmin();
+    } catch (err) {
+      document.getElementById('loginError').style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Войти";
+    }
+  }
+
+  document.getElementById('loginModal').addEventListener('click', e => {
+    if (e.target.id === 'loginModal') closeLogin();
+  });
+  ['loginInput','passwordInput'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') tryLogin();
+    });
+  });
+
+  async function showAdmin() {
+    document.getElementById('surveyView').style.display = 'none';
+    document.getElementById('adminPanel').style.display = 'block';
+    const list = document.getElementById('answersList');
+    list.innerHTML = 'Загрузка...';
+    
+    try {
+      const answers = await loadAnswers(savedPassword);
+      if (answers.length === 0) {
+        list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
+        return;
+      }
+      list.innerHTML = answers.map((a, i) => `
+        <div class="entry">
+          <div class="head">
+            <span>Участник #${i + 1}</span>
+            <span>${a.date || ''}</span>
+          </div>
+          ${QUESTIONS.map((q, qi) => {
+            const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
+            const cls = qi === 9 ? 'qa intim' : 'qa';
+            return `<div class="${cls}"><b>${q}:</b> ${escapeHtml(val)}</div>`;
+          }).join('')}
+        </div>
+      `).join('');
+    } catch (err) {
+      list.innerHTML = '<div class="entry" style="color:#ff8080">Сессия истекла. Выйдите и зайдите снова.</div>';
+    }
+  }
+
+  function logout() {
+    savedPassword = "";
+    document.getElementById('adminPanel').style.display = 'none';
+    document.getElementById('surveyView').style.display = 'block';
   }
 
   document.getElementById('surveyForm').addEventListener('submit', async e => {

@@ -210,298 +210,78 @@
 <div class="modal-overlay" id="loginModal">
   <div class="modal">
     <h2>🔐 Вход админа</h2>
-    <input type="text" id="loginInput" placeholder="Логин" autocomplete="off">
+    <!-- Поле логина скрыто, но оно есть в коде -->
+    <input type="text" id="loginInput" value="Админ123" style="display:none;">
     <input type="password" id="passwordInput" placeholder="Пароль" autocomplete="off">
-    <div class="err" id="loginError">Неверный логин или пароль</div>
+    <div class="err" id="loginError">Неверный пароль</div>
     <button class="btn" onclick="tryLogin()">Войти</button>
   </div>
 </div>
 
 <script>
-  // ========== НАСТРОЙКИ ==========
-  const ADMIN_LOGIN = "";
-  const ADMIN_PASSWORD = "";
-
-  // Твоя ссылка на воркер:
   const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
-  // ===============================
-
   const QUESTIONS = [
     "1. Имя / ник", "2. Возраст", "3. Статус отношений",
     "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
     "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
     "10. 🔞 Неловкий момент"
   ];
-
-  async function loadAnswers() {
-    const r = await fetch(WORKER_URL);
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return await r.json();
-  }
-  async function saveAnswer(ans) {
-    const r = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(ans)
-    });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-  }
-
-  function openLogin() {
-    document.getElementById('loginModal').classList.add('active');
-    document.getElementById('loginInput').focus();
-  }
-  function closeLogin() {
-    document.getElementById('loginModal').classList.remove('active');
-    document.getElementById('loginError').style.display = 'none';
-    document.getElementById('loginInput').value = '';
-    document.getElementById('passwordInput').value = '';
-  }
-  function tryLogin() {
-    const login = document.getElementById('loginInput').value.trim();
-    const pass = document.getElementById('passwordInput').value;
-    if (login === ADMIN_LOGIN && pass === ADMIN_PASSWORD) {
-      closeLogin(); showAdmin();
-    } else {
-      document.getElementById('loginError').style.display = 'block';
-    }
-  }
-  document.getElementById('loginModal').addEventListener('click', e => {
-    if (e.target.id === 'loginModal') closeLogin();
-  });
-  ['loginInput','passwordInput'].forEach(id => {
-    document.getElementById(id).addEventListener('keydown', e => {
-      if (e.key === 'Enter') tryLogin();
-    });
-  });
-
-  async function showAdmin() {
-    document.getElementById('surveyView').style.display = 'none';
-    document.getElementById('adminPanel').style.display = 'block';
-    const list = document.getElementById('answersList');
-    list.innerHTML = 'Загрузка...';
-    try {
-      const answers = await loadAnswers();
-      if (answers.length === 0) {
-        list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
-        return;
-      }
-      list.innerHTML = answers.map((a, i) => `
-        <div class="entry">
-          <div class="head">
-            <span>Участник #${i + 1}</span>
-            <span>${a.date || ''}</span>
-          </div>
-          ${QUESTIONS.map((q, qi) => {
-            const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
-            const cls = qi === 9 ? 'qa intim' : 'qa';
-            return `<div class="${cls}"><b>${q}:</b> ${escapeHtml(val)}</div>`;
-          }).join('')}
-        </div>
-      `).join('');
-    } catch (err) {
-      list.innerHTML = '<div class="entry" style="color:#ff8080">Ошибка загрузки: ' + escapeHtml(err.message) + '</div>';
-    }
-  }
-
-  function logout() {
-    document.getElementById('adminPanel').style.display = 'none';
-    document.getElementById('surveyView').style.display = 'block';
-<script>
-  // ========== НАСТРОЙКИ ==========
-  // Логин и пароль теперь хранятся ТОЛЬКО на сервере (в воркере).
-  // Сайт просто отправляет введённый пароль на проверку.
-
-  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
-  // ===============================
-
-  const QUESTIONS = [
-    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
-    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
-    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
-    "10. 🔞 Неловкий момент"
-  ];
-
-  // Загрузка ответов (теперь требует пароль)
-  async function loadAnswers(password) {
-    const r = await fetch(WORKER_URL, {
-      headers: { "Authorization": password } // Передаём пароль на сервер
-    });
-    if (!r.ok) throw new Error("Неверный пароль");
-    return await r.json();
-  }
-
-  // Сохранение ответа (доступно всем)
-  async function saveAnswer(ans) {
-    const r = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(ans)
-    });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-  }
-
-  let savedPassword = ""; // Запоминаем пароль, чтобы не вводить каждый раз
-
-  function openLogin() {
-    document.getElementById('loginModal').classList.add('active');
-    document.getElementById('loginInput').focus();
-  }
-  function closeLogin() {
-    document.getElementById('loginModal').classList.remove('active');
-    document.getElementById('loginError').style.display = 'none';
-    document.getElementById('loginInput').value = '';
-    document.getElementById('passwordInput').value = '';
-  }
-
-  async function tryLogin() {
-    const pass = document.getElementById('passwordInput').value;
-    const btn = document.querySelector('#loginModal .btn');
-    btn.disabled = true;
-    btn.textContent = "Проверка...";
-    
-    try {
-      // Пробуем загрузить ответы с этим паролем. Если сервер пустит — значит пароль верный.
-      await loadAnswers(pass); 
-      savedPassword = pass; // Запоминаем верный пароль
-      closeLogin(); 
-      showAdmin();
-    } catch (err) {
-      document.getElementById('loginError').style.display = 'block';
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Войти";
-    }
-  }
-
-  document.getElementById('loginModal').addEventListener('click', e => {
-    if (e.target.id === 'loginModal') closeLogin();
-  });
-  ['loginInput','passwordInput'].forEach(id => {
-    document.getElementById(id).addEventListener('keydown', e => {
-      if (e.key === 'Enter') tryLogin();
-    });
-  });
-
-  async function showAdmin() {
-    document.getElementById('surveyView').style.display = 'none';
-    document.getElementById('adminPanel').style.display = 'block';
-    const list = document.getElementById('answersList');
-    list.innerHTML = 'Загрузка...';
-    
-    try {
-      const answers = await loadAnswers(savedPassword);
-      if (answers.length === 0) {
-        list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
-        return;
-      }
-      list.innerHTML = answers.map((a, i) => `
-        <div class="entry">
-          <div class="head">
-            <span>Участник #${i + 1}</span>
-            <span>${a.date || ''}</span>
-          </div>
-          ${QUESTIONS.map((q, qi) => {
-            const val = (a.answers && a.answers[qi]) ? a.answers[qi] : '—';
-            const cls = qi === 9 ? 'qa intim' : 'qa';
-<script>
-  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
-  
-  const QUESTIONS = [
-    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
-    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
-    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
-    "10. 🔞 Неловкий момент"
-  ];
-
-  // Загрузка ответов (с паролем)
-        document.getElementById('q10custom').value.trim() || fd.get('q10') || ''
-      ];
-      await saveAnswer({ answers, date: new Date().toLocaleString('ru-RU') });
-      e.target.reset();
-      status.textContent = '✅ Спасибо! Ответ отправлен';
-<script>
-  const WORKER_URL = "https://survey-api.usatgshop37.workers.dev";
-  
-  const QUESTIONS = [
-    "1. Имя / ник", "2. Возраст", "3. Статус отношений",
-    "4. Время в телефоне", "5. Любимый отдых", "6. Жаворонок / сова",
-    "7. Что важнее в людях", "8. Идеальный вечер", "9. Безумный поступок",
-    "10. 🔞 Неловкий момент"
-  ];
-
-  // Загрузка ответов (с паролем)
-  async function loadAnswers(password) {
-    const r = await fetch(WORKER_URL, {
-      headers: { "Authorization": password }
-    });
-    if (r.status === 401) throw new Error("Неверный пароль");
-    if (!r.ok) throw new Error("Ошибка сервера");
-    return await r.json();
-  }
-
-  // Сохранение ответа (доступно всем)
-  async function saveAnswer(ans) {
-    const r = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(ans)
-    });
-    if (!r.ok) throw new Error("Ошибка отправки");
-  }
-
   let savedPass = "";
 
   function openLogin() {
     document.getElementById('loginModal').classList.add('active');
-    document.getElementById('loginInput').value = ""; // Очищаем логин
     document.getElementById('passwordInput').value = "";
     document.getElementById('loginError').style.display = 'none';
     document.getElementById('passwordInput').focus();
   }
-  
   function closeLogin() {
     document.getElementById('loginModal').classList.remove('active');
   }
 
   async function tryLogin() {
+    const login = document.getElementById('loginInput').value; // Тут всегда "Админ123"
     const pass = document.getElementById('passwordInput').value;
     const btn = document.querySelector('#loginModal .btn');
     const err = document.getElementById('loginError');
     
-    btn.disabled = true;
-    btn.textContent = "Проверка...";
-    err.style.display = 'none';
+    btn.disabled = true; btn.textContent = "Проверка..."; err.style.display = 'none';
+
+    // Сначала проверяем логин (скрытый)
+    if (login !== "Админ123") {
+      err.textContent = "Ошибка доступа";
+      err.style.display = 'block';
+      btn.disabled = false; btn.textContent = "Войти";
+      return;
+    }
 
     try {
-      await loadAnswers(pass); // Пробуем загрузить ответы этим паролем
-      savedPass = pass;        // Если сервер пустил — сохраняем пароль
-      closeLogin();            // Закрываем модалку
-      showAdmin();             // Показываем админку
+      const r = await fetch(WORKER_URL, { headers: { "Authorization": pass } });
+      if (r.status === 401) throw new Error("Неверный пароль");
+      if (!r.ok) throw new Error("Ошибка сервера");
+      const answers = await r.json();
+      savedPass = pass;
+      closeLogin();
+      showAdmin(answers);
     } catch (e) {
-      err.style.display = 'block'; // Показываем ошибку, если пароль неверный
+      err.textContent = e.message;
+      err.style.display = 'block';
     } finally {
       btn.disabled = false;
       btn.textContent = "Войти";
     }
   }
 
-  // Слушатели событий для модалки
-  document.getElementById('loginModal').addEventListener('click', e => {
-    if (e.target.id === 'loginModal') closeLogin();
-  });
-  document.getElementById('passwordInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') tryLogin();
-  });
-
-  async function showAdmin() {
+  async function showAdmin(answers) {
     document.getElementById('surveyView').style.display = 'none';
     document.getElementById('adminPanel').style.display = 'block';
     const list = document.getElementById('answersList');
     list.innerHTML = 'Загрузка...';
-    
     try {
-      const answers = await loadAnswers(savedPass);
+      if (!answers) {
+        const r = await fetch(WORKER_URL, { headers: { "Authorization": savedPass } });
+        if (r.status === 401) { logout(); throw new Error("Сессия истекла"); }
+        answers = await r.json();
+      }
       if (answers.length === 0) {
         list.innerHTML = '<div class="entry">Пока нет ответов 😴</div>';
         return;
@@ -520,7 +300,7 @@
         </div>
       `).join('');
     } catch (err) {
-      list.innerHTML = '<div class="entry" style="color:#ff8080">Ошибка загрузки. Выйдите и зайдите снова.</div>';
+      list.innerHTML = '<div class="entry" style="color:#ff8080">Ошибка: ' + escapeHtml(err.message) + '</div>';
     }
   }
 
@@ -530,13 +310,18 @@
     document.getElementById('surveyView').style.display = 'block';
   }
 
+  document.getElementById('loginModal').addEventListener('click', e => {
+    if (e.target.id === 'loginModal') closeLogin();
+  });
+  document.getElementById('passwordInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') tryLogin();
+  });
+
   document.getElementById('surveyForm').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = document.getElementById('submitBtn');
     const status = document.getElementById('statusMsg');
-    btn.disabled = true;
-    status.style.color = '#9a9';
-    status.textContent = 'Отправка...';
+    btn.disabled = true; status.style.color = '#9a9'; status.textContent = 'Отправка...';
     try {
       const fd = new FormData(e.target);
       const answers = [
@@ -547,7 +332,12 @@
         document.getElementById('q9').value.trim(),
         document.getElementById('q10custom').value.trim() || fd.get('q10') || ''
       ];
-      await saveAnswer({ answers, date: new Date().toLocaleString('ru-RU') });
+      const r = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers, date: new Date().toLocaleString('ru-RU') })
+      });
+      if (!r.ok) throw new Error("Ошибка отправки");
       e.target.reset();
       status.textContent = '✅ Спасибо! Ответ отправлен';
     } catch (err) {
@@ -565,4 +355,4 @@
   }
 </script>
 </body>
-  </html>
+                </html>
